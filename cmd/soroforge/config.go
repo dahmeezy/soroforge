@@ -40,21 +40,28 @@ type resolvedNetwork struct {
 	RPCURL       string `json:"rpc_url"`
 	Passphrase   string `json:"passphrase"`
 	SoroVaultURL string `json:"sorovault_url,omitempty"`
+	FriendbotURL string `json:"friendbot_url,omitempty"`
+	Protected    bool   `json:"protected,omitempty"`
 }
 
 type resolvedContract struct {
 	// Wasm is the path as written in soroforge.yaml.
-	Wasm string `json:"wasm"`
+	Wasm string `json:"wasm,omitempty"`
 
 	// ResolvedWasm is the absolute path SoroForge would read, with relative
 	// paths resolved against the config file's directory.
-	ResolvedWasm string `json:"resolved_wasm"`
+	ResolvedWasm string `json:"resolved_wasm,omitempty"`
 
 	UpgradeFunc string `json:"upgrade_fn"`
 
 	// Salt is omitted when unset: an absent salt means a random one per
 	// deploy, which `config show` reports by omission.
 	Salt string `json:"salt,omitempty"`
+
+	Asset           string       `json:"asset,omitempty"`
+	BuildCommand    string       `json:"build_command,omitempty"`
+	ConstructorArgs []config.Arg `json:"constructor_args,omitempty"`
+	InitFunc        string       `json:"init_fn,omitempty"`
 }
 
 func newConfigShowCmd() *cobra.Command {
@@ -95,14 +102,24 @@ func buildResolvedConfig(cfg *config.Config) resolvedConfig {
 			RPCURL:       network.DisplayRPCURL(),
 			Passphrase:   network.Passphrase,
 			SoroVaultURL: network.DisplaySoroVaultURL(),
+			FriendbotURL: network.FriendbotURL,
+			Protected:    network.Protected,
 		}
 	}
 	for alias, contract := range cfg.Contracts {
+		var resolvedWasm string
+		if contract.Wasm != "" {
+			resolvedWasm = cfg.WasmPath(contract)
+		}
 		view.Contracts[alias] = resolvedContract{
-			Wasm:         contract.Wasm,
-			ResolvedWasm: cfg.WasmPath(contract),
-			UpgradeFunc:  contract.UpgradeFuncOrDefault(),
-			Salt:         contract.Salt,
+			Wasm:            contract.Wasm,
+			ResolvedWasm:    resolvedWasm,
+			UpgradeFunc:     contract.UpgradeFuncOrDefault(),
+			Salt:            contract.Salt,
+			Asset:           contract.Asset,
+			BuildCommand:    contract.BuildCommand,
+			ConstructorArgs: contract.ConstructorArgs,
+			InitFunc:        contract.InitFunc,
 		}
 	}
 
@@ -124,10 +141,11 @@ func printResolvedConfigText(w io.Writer, view resolvedConfig) error {
 
 	fmt.Fprintf(w, "\nNetworks (%d):\n", len(view.Networks))
 	tw := tabwriter.NewWriter(w, 0, 0, 2, ' ', 0)
-	fmt.Fprintln(tw, "  NAME\tRPC URL\tSOROVAULT")
+	fmt.Fprintln(tw, "  NAME\tRPC URL\tSOROVAULT\tFRIENDBOT\tPROTECTED")
 	for _, name := range sortedMapKeys(view.Networks) {
 		n := view.Networks[name]
-		fmt.Fprintf(tw, "  %s\t%s\t%s\n", name, n.RPCURL, orDash(n.SoroVaultURL))
+		fmt.Fprintf(tw, "  %s\t%s\t%s\t%s\t%t\n",
+			name, n.RPCURL, orDash(n.SoroVaultURL), orDash(n.FriendbotURL), n.Protected)
 	}
 	if err := tw.Flush(); err != nil {
 		return err
@@ -135,10 +153,16 @@ func printResolvedConfigText(w io.Writer, view resolvedConfig) error {
 
 	fmt.Fprintf(w, "\nContracts (%d):\n", len(view.Contracts))
 	tw = tabwriter.NewWriter(w, 0, 0, 2, ' ', 0)
-	fmt.Fprintln(tw, "  ALIAS\tWASM\tUPGRADE FN")
+	fmt.Fprintln(tw, "  ALIAS\tWASM\tUPGRADE FN\tASSET\tINIT FN\tBUILD COMMAND\tCONSTRUCTOR ARGS")
 	for _, alias := range sortedMapKeys(view.Contracts) {
 		c := view.Contracts[alias]
-		fmt.Fprintf(tw, "  %s\t%s\t%s\n", alias, c.ResolvedWasm, c.UpgradeFunc)
+		argsJSON, err := config.ArgsToJSON(c.ConstructorArgs)
+		if err != nil {
+			return err
+		}
+		fmt.Fprintf(tw, "  %s\t%s\t%s\t%s\t%s\t%s\t%s\n",
+			alias, orDash(c.ResolvedWasm), c.UpgradeFunc,
+			orDash(c.Asset), orDash(c.InitFunc), orDash(c.BuildCommand), orDash(argsJSON))
 	}
 	if err := tw.Flush(); err != nil {
 		return err

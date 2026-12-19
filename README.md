@@ -362,7 +362,9 @@ networks:
 
 To see what SoroForge actually resolved — file, environment and flags merged —
 run `soroforge config show`. It needs neither Postgres nor a signing key, prints
-contract WASM paths resolved to absolute paths, and reports secrets only as
+network settings (`rpc_url`, `sorovault_url`, `friendbot_url`, `protected`),
+contract settings (resolved `wasm` paths, `asset`, `upgrade_fn`, `init_fn`,
+`build_command`, `constructor_args`, `salt`), and reports secrets only as
 `(set)` or `(unset)`. `--json` emits the same view for scripts.
 
 There is **no public SDF-hosted mainnet RPC**. Point `mainnet` at a provider you
