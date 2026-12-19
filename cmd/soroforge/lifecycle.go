@@ -47,7 +47,7 @@ Use --dry-run to simulate the transaction, see its fee, and submit nothing.`,
 			if err != nil {
 				return err
 			}
-			return printExtendResult(result)
+			return printExtendResult(cmd.OutOrStdout(), result)
 		},
 	}
 
@@ -99,7 +99,7 @@ Use --dry-run to simulate the transaction and see its fee without submitting.`,
 			if err != nil {
 				return err
 			}
-			return printRestoreResult(result)
+			return printRestoreResult(cmd.OutOrStdout(), result)
 		},
 	}
 
@@ -142,7 +142,7 @@ way, not an error.`,
 			if err != nil {
 				return err
 			}
-			return printFundResult(result)
+			return printFundResult(cmd.OutOrStdout(), result)
 		},
 	}
 }
@@ -179,7 +179,7 @@ configuration problem.`,
 			if err != nil {
 				return err
 			}
-			return printWhoAmIResult(result)
+			return printWhoAmIResult(cmd.OutOrStdout(), result)
 		},
 	}
 }

@@ -33,7 +33,7 @@ on every start.`,
 					if err != nil {
 						return err
 					}
-					fmt.Fprintf(out(), "Schema is at version %d (dirty: %t).\n", version, dirty)
+					fmt.Fprintf(cmd.OutOrStdout(), "Schema is at version %d (dirty: %t).\n", version, dirty)
 					return nil
 				})
 			},
@@ -55,7 +55,7 @@ can still destroy deployment history. Take a backup first.`,
 					if err != nil {
 						return err
 					}
-					fmt.Fprintf(out(), "Schema is at version %d (dirty: %t).\n", version, dirty)
+					fmt.Fprintf(cmd.OutOrStdout(), "Schema is at version %d (dirty: %t).\n", version, dirty)
 					return nil
 				})
 			},
@@ -71,12 +71,12 @@ can still destroy deployment history. Take a backup first.`,
 						return err
 					}
 					if dirty {
-						fmt.Fprintf(out(),
+						fmt.Fprintf(cmd.OutOrStdout(),
 							"Schema is at version %d and DIRTY — a migration failed partway "+
 								"and needs manual repair.\n", version)
 						return nil
 					}
-					fmt.Fprintf(out(), "Schema is at version %d.\n", version)
+					fmt.Fprintf(cmd.OutOrStdout(), "Schema is at version %d.\n", version)
 					return nil
 				})
 			},

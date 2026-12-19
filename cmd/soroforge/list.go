@@ -23,7 +23,7 @@ Pass --network to restrict the list to one network.`,
 			if err != nil {
 				return err
 			}
-			return printContracts(contracts)
+			return printContracts(cmd.OutOrStdout(), contracts)
 		},
 	}
 }

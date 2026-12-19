@@ -2,6 +2,7 @@ package main
 
 import (
 	"fmt"
+	"io"
 	"os"
 
 	"github.com/soroworks/soroforge/internal/deploy"
@@ -66,7 +67,7 @@ On a network marked protected: true, the command requires confirmation unless
 			if err != nil {
 				return err
 			}
-			return printTrackResult(result)
+			return printTrackResult(cmd.OutOrStdout(), result)
 		},
 	}
 
@@ -81,12 +82,11 @@ On a network marked protected: true, the command requires confirmation unless
 	return cmd
 }
 
-func printTrackResult(r *deploy.TrackResult) error {
+func printTrackResult(w io.Writer, r *deploy.TrackResult) error {
 	if flags.jsonOutput {
-		return printJSON(r)
+		return printJSON(w, r)
 	}
 
-	w := out()
 	fmt.Fprintf(w, "Tracked %s on %s\n", r.Alias, r.Network)
 	fmt.Fprintf(w, "  Contract ID   %s\n", r.ContractID)
 	fmt.Fprintf(w, "  WASM Hash     %s\n", r.WasmHash)

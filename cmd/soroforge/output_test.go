@@ -3,10 +3,13 @@ package main
 import (
 	"bytes"
 	"encoding/json"
+	"os"
+	"path/filepath"
 	"testing"
 	"time"
 
 	"github.com/soroworks/soroforge/internal/catalog"
+	"github.com/soroworks/soroforge/internal/config"
 	"github.com/soroworks/soroforge/internal/deploy"
 	"github.com/soroworks/soroforge/internal/store"
 	"github.com/stretchr/testify/assert"
@@ -91,7 +94,9 @@ func TestPrintDeployResultJSONIncludesEstimatedFees(t *testing.T) {
 		},
 	}
 
-	out := captureStdout(t, func() error { return printDeployResult(result) })
+	var buf bytes.Buffer
+	require.NoError(t, printDeployResult(&buf, result))
+	out := buf.String()
 
 	var got map[string]any
 	require.NoError(t, json.Unmarshal([]byte(out), &got))
@@ -193,7 +198,9 @@ func TestPrintDeployResultText(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			resetOutputFlags(t)
-			got := captureStdout(t, func() error { return printDeployResult(tt.result) })
+			var buf bytes.Buffer
+			require.NoError(t, printDeployResult(&buf, tt.result))
+			got := buf.String()
 			for _, want := range tt.contains {
 				assert.Contains(t, got, want)
 			}
@@ -259,7 +266,9 @@ func TestPrintUpgradeResultText(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			resetOutputFlags(t)
-			got := captureStdout(t, func() error { return printUpgradeResult(tt.result) })
+			var buf bytes.Buffer
+			require.NoError(t, printUpgradeResult(&buf, tt.result))
+			got := buf.String()
 			for _, want := range tt.contains {
 				assert.Contains(t, got, want)
 			}
@@ -351,7 +360,9 @@ func TestPrintNetworkStatusText(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			resetOutputFlags(t)
-			got := captureStdout(t, func() error { return printNetworkStatus(tt.status) })
+			var buf bytes.Buffer
+			require.NoError(t, printNetworkStatus(&buf, tt.status))
+			got := buf.String()
 			for _, want := range tt.contains {
 				assert.Contains(t, got, want)
 			}
@@ -370,7 +381,9 @@ func TestPrintNetworkStatusJSONIsValidJSON(t *testing.T) {
 		},
 	}
 
-	got := captureStdout(t, func() error { return printNetworkStatus(status) })
+	var buf bytes.Buffer
+	require.NoError(t, printNetworkStatus(&buf, status))
+	got := buf.String()
 
 	var decoded map[string]any
 	require.NoError(t, json.Unmarshal([]byte(got), &decoded))
@@ -417,9 +430,9 @@ func TestPrintHistoryText(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			resetOutputFlags(t)
-			got := captureStdout(t, func() error {
-				return printHistory("counter", "testnet", tt.deployments)
-			})
+			var buf bytes.Buffer
+			require.NoError(t, printHistory(&buf, "counter", "testnet", tt.deployments))
+			got := buf.String()
 			for _, want := range tt.contains {
 				assert.Contains(t, got, want)
 			}
@@ -439,9 +452,9 @@ func TestPrintHistoryJSONIsValidJSON(t *testing.T) {
 		TxHash: "txhash",
 	}}
 
-	got := captureStdout(t, func() error {
-		return printHistory("counter", "testnet", deployments)
-	})
+	var buf bytes.Buffer
+	require.NoError(t, printHistory(&buf, "counter", "testnet", deployments))
+	got := buf.String()
 
 	var decoded map[string]any
 	require.NoError(t, json.Unmarshal([]byte(got), &decoded))
@@ -450,4 +463,161 @@ func TestPrintHistoryJSONIsValidJSON(t *testing.T) {
 	rows, ok := decoded["deployments"].([]any)
 	require.True(t, ok, "deployments must be a JSON array")
 	assert.Len(t, rows, 1)
+}
+
+func TestPrintersWriteToSuppliedWriterWithoutLeakingToStdout(t *testing.T) {
+	t.Run("text printers", func(t *testing.T) {
+		resetOutputFlags(t)
+
+		var buf bytes.Buffer
+		leaked := captureStdout(t, func() error {
+			if err := printContracts(&buf, []store.Contract{{
+				Network: "testnet", Alias: "counter", ContractID: "CONE", CurrentWasmHash: "aaaa",
+			}}); err != nil {
+				return err
+			}
+			if err := printStatus(&buf, &deploy.StatusResult{
+				Alias: "counter", Network: "testnet", State: deploy.StateInSync, Detail: "in sync",
+			}); err != nil {
+				return err
+			}
+			if err := printExtendResult(&buf, &deploy.ExtendResult{
+				Alias: "counter", Network: "testnet", ContractID: "CONE", WasmHash: "aaaa",
+				Entries: []string{"instance"}, ExtendedLedgers: 100, Deployer: "GDEP",
+			}); err != nil {
+				return err
+			}
+			if err := printRestoreResult(&buf, &deploy.RestoreResult{
+				Alias: "counter", Network: "testnet", ContractID: "CONE", WasmHash: "aaaa",
+				NothingToRestore: true, Deployer: "GDEP",
+			}); err != nil {
+				return err
+			}
+			if err := printFundResult(&buf, &deploy.FundResult{
+				Address: "GDEP", Network: "testnet", FriendbotURL: "https://friendbot.stellar.org",
+			}); err != nil {
+				return err
+			}
+			if err := printWhoAmIResult(&buf, &deploy.WhoAmIResult{
+				Detail: "ready", Address: "GDEP", Network: "testnet",
+			}); err != nil {
+				return err
+			}
+			if err := printTrackResult(&buf, &deploy.TrackResult{
+				Alias: "counter", Network: "testnet", ContractID: "CONE", WasmHash: "aaaa", Deployer: "GDEP",
+			}); err != nil {
+				return err
+			}
+			if err := printHistoryCSV(&buf, "counter", "testnet", []store.Deployment{{
+				Action: store.ActionDeploy, WasmHash: "aaaa", DeployerPubkey: "GDEP",
+				CreatedAt: time.Date(2026, 9, 1, 12, 0, 0, 0, time.UTC),
+			}}); err != nil {
+				return err
+			}
+			return printFailuresCSV(&buf, "counter", "testnet", []store.Attempt{{
+				Action: store.ActionDeploy, Stage: store.AttemptSimulate, Error: "boom",
+				CreatedAt: time.Date(2026, 9, 1, 12, 0, 0, 0, time.UTC),
+			}})
+		})
+
+		assert.Empty(t, leaked, "printers must write only to the supplied writer, never os.Stdout")
+		got := buf.String()
+		assert.Contains(t, got, "counter")
+		assert.Contains(t, got, "in sync")
+		assert.Contains(t, got, "Extended counter's TTLs")
+		assert.Contains(t, got, "Nothing to restore")
+		assert.Contains(t, got, "Funded GDEP")
+		assert.Contains(t, got, "Tracked counter on testnet")
+		assert.Contains(t, got, "alias,network,when,action,wasm_hash")
+		assert.Contains(t, got, "alias,network,when,action,stage,tx_hash,error")
+	})
+
+	t.Run("json printers", func(t *testing.T) {
+		resetOutputFlags(t)
+		flags.jsonOutput = true
+
+		var buf bytes.Buffer
+		leaked := captureStdout(t, func() error {
+			return printContracts(&buf, []store.Contract{{
+				Network: "testnet", Alias: "counter", ContractID: "CONE", CurrentWasmHash: "aaaa",
+			}})
+		})
+
+		assert.Empty(t, leaked, "JSON printers must write only to the supplied writer, never os.Stdout")
+		require.True(t, json.Valid(buf.Bytes()), "writer must receive valid JSON")
+		var decoded struct {
+			Contracts []store.Contract `json:"contracts"`
+		}
+		require.NoError(t, json.Unmarshal(buf.Bytes(), &decoded))
+		require.Len(t, decoded.Contracts, 1)
+		assert.Equal(t, "counter", decoded.Contracts[0].Alias)
+	})
+}
+
+func TestCommandsRespectSetOutWithoutLeakingToStdout(t *testing.T) {
+	runWithSetOut := func(t *testing.T, args ...string) string {
+		t.Helper()
+		resetOutputFlags(t)
+		var buf bytes.Buffer
+		leaked := captureStdout(t, func() error {
+			cmd := newRootCmd()
+			cmd.SetOut(&buf)
+			cmd.SetArgs(args)
+			return cmd.Execute()
+		})
+		assert.Empty(t, leaked, "command %v must not write to os.Stdout when cmd.SetOut is set", args)
+		return buf.String()
+	}
+
+	t.Run("version", func(t *testing.T) {
+		got := runWithSetOut(t, "version")
+		assert.Contains(t, got, "soroforge ")
+	})
+
+	t.Run("config show text and json", func(t *testing.T) {
+		_, path := writeConfigShowFixture(t)
+
+		text := runWithSetOut(t, "config", "show", "--config", path)
+		assert.Contains(t, text, "Default network   testnet")
+		assert.Contains(t, text, "counter")
+
+		rawJSON := runWithSetOut(t, "config", "show", "--config", path, "--json")
+		require.True(t, json.Valid([]byte(rawJSON)), "config show --json must emit valid JSON to cmd.OutOrStdout")
+		var view resolvedConfig
+		require.NoError(t, json.Unmarshal([]byte(rawJSON), &view))
+		assert.Equal(t, "testnet", view.DefaultNetwork)
+	})
+
+	t.Run("config check offline", func(t *testing.T) {
+		dir := t.TempDir()
+		wasmPath := filepath.Join(dir, "counter.wasm")
+		require.NoError(t, os.WriteFile(wasmPath, []byte{0x00, 0x61, 0x73, 0x6d, 0x01}, 0o600))
+		cfgPath := filepath.Join(dir, config.DefaultFilename)
+		require.NoError(t, os.WriteFile(cfgPath, []byte(`version: 1
+default_network: testnet
+networks:
+  testnet:
+    rpc_url: https://soroban-testnet.stellar.org
+    passphrase: "Test SDF Network ; September 2015"
+contracts:
+  counter:
+    wasm: ./counter.wasm
+`), 0o600))
+
+		got := runWithSetOut(t, "config", "check", "--offline", "--config", cfgPath)
+		assert.Contains(t, got, "Configuration and WASM artifacts are valid")
+	})
+
+	t.Run("list json", func(t *testing.T) {
+		st, cfgPath := migratedListHistoryStore(t)
+		seedListHistoryStore(t, st)
+
+		rawJSON := runWithSetOut(t, "list", "--config", cfgPath, "--json")
+		require.True(t, json.Valid([]byte(rawJSON)), "list --json must emit valid JSON to cmd.OutOrStdout")
+		var decoded struct {
+			Contracts []store.Contract `json:"contracts"`
+		}
+		require.NoError(t, json.Unmarshal([]byte(rawJSON), &decoded))
+		assert.Len(t, decoded.Contracts, 3)
+	})
 }

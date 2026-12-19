@@ -117,7 +117,7 @@ refuses rather than hanging. --dry-run never prompts.`,
 					DryRun:  dryRun,
 				})
 				if results != nil {
-					if err := printDeployAll(results); err != nil {
+					if err := printDeployAll(cmd.OutOrStdout(), results); err != nil {
 						return err
 					}
 				}
@@ -165,7 +165,7 @@ refuses rather than hanging. --dry-run never prompts.`,
 			if err != nil {
 				return err
 			}
-			return printDeployResult(result)
+			return printDeployResult(cmd.OutOrStdout(), result)
 		},
 	}
 

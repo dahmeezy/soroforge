@@ -1,6 +1,7 @@
 package main
 
 import (
+	"bytes"
 	"encoding/json"
 	"strings"
 	"testing"
@@ -31,7 +32,9 @@ func TestPrintDiffText(t *testing.T) {
 	t.Cleanup(func() { flags = saved })
 	flags.jsonOutput = false
 
-	got := captureStdout(t, func() error { return printDiff(sampleDiff()) })
+	var buf bytes.Buffer
+	require.NoError(t, printDiff(&buf, sampleDiff()))
+	got := buf.String()
 	lines := strings.Split(got, "\n")
 	assert.Equal(t, "counter on testnet: 3f2a0000aaaa  →  9c1e0000bbbb", lines[0])
 	assert.Contains(t, got, "+ fn reset(admin: Address)")
@@ -46,9 +49,9 @@ func TestPrintDiffNoChanges(t *testing.T) {
 	t.Cleanup(func() { flags = saved })
 	flags.jsonOutput = false
 
-	got := captureStdout(t, func() error {
-		return printDiff(&deploy.DiffResult{Alias: "counter", Network: "testnet", From: "a", To: "b", Changes: []catalog.Change{}})
-	})
+	var buf bytes.Buffer
+	require.NoError(t, printDiff(&buf, &deploy.DiffResult{Alias: "counter", Network: "testnet", From: "a", To: "b", Changes: []catalog.Change{}}))
+	got := buf.String()
 	assert.Contains(t, got, "No interface changes.")
 }
 
@@ -57,7 +60,9 @@ func TestPrintDiffJSON(t *testing.T) {
 	t.Cleanup(func() { flags = saved })
 	flags.jsonOutput = true
 
-	got := captureStdout(t, func() error { return printDiff(sampleDiff()) })
+	var buf bytes.Buffer
+	require.NoError(t, printDiff(&buf, sampleDiff()))
+	got := buf.String()
 	var decoded deploy.DiffResult
 	require.NoError(t, json.Unmarshal([]byte(got), &decoded))
 	assert.True(t, decoded.Breaking)

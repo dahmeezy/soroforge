@@ -1,6 +1,7 @@
 package main
 
 import (
+	"bytes"
 	"encoding/json"
 	"strings"
 	"testing"
@@ -97,7 +98,9 @@ func TestPrintUploadResultText(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			setBatchOutputFlags(t, false)
 
-			got := captureStdout(t, func() error { return printUploadResult(tt.result) })
+			var buf bytes.Buffer
+			require.NoError(t, printUploadResult(&buf, tt.result))
+			got := buf.String()
 
 			for _, want := range tt.want {
 				assert.Contains(t, got, want)
@@ -168,7 +171,9 @@ func TestPrintInvokeResultText(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			setBatchOutputFlags(t, false)
 
-			got := captureStdout(t, func() error { return printInvokeResult(tt.result) })
+			var buf bytes.Buffer
+			require.NoError(t, printInvokeResult(&buf, tt.result))
+			got := buf.String()
 
 			for _, want := range tt.want {
 				assert.Contains(t, got, want)
@@ -249,7 +254,9 @@ func TestPrintDeployAllText(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			setBatchOutputFlags(t, false)
 
-			got := captureStdout(t, func() error { return printDeployAll(tt.results) })
+			var buf bytes.Buffer
+			require.NoError(t, printDeployAll(&buf, tt.results))
+			got := buf.String()
 
 			for _, want := range tt.want {
 				assert.Contains(t, got, want)
@@ -273,7 +280,9 @@ func TestBatchRenderersJSONIsValid(t *testing.T) {
 			Ledger:       77,
 		}
 
-		got := captureStdout(t, func() error { return printUploadResult(result) })
+		var buf bytes.Buffer
+		require.NoError(t, printUploadResult(&buf, result))
+		got := buf.String()
 		require.True(t, json.Valid([]byte(got)))
 
 		var decoded deploy.UploadResult
@@ -296,7 +305,9 @@ func TestBatchRenderersJSONIsValid(t *testing.T) {
 			Ledger:     88,
 		}
 
-		got := captureStdout(t, func() error { return printInvokeResult(result) })
+		var buf bytes.Buffer
+		require.NoError(t, printInvokeResult(&buf, result))
+		got := buf.String()
 		require.True(t, json.Valid([]byte(got)))
 
 		var decoded deploy.InvokeResult
@@ -322,7 +333,9 @@ func TestBatchRenderersJSONIsValid(t *testing.T) {
 			{Alias: "vault", Status: deploy.DeployAllFailed, Error: "rpc unavailable"},
 		}
 
-		got := captureStdout(t, func() error { return printDeployAll(results) })
+		var buf bytes.Buffer
+		require.NoError(t, printDeployAll(&buf, results))
+		got := buf.String()
 		require.True(t, json.Valid([]byte(got)))
 
 		var decoded []deploy.DeployAllResult

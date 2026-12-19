@@ -16,32 +16,32 @@ import (
 	"github.com/soroworks/soroforge/internal/store"
 )
 
-func printHistoryCSV(alias, network string, deployments []store.Deployment) error {
-	w := csv.NewWriter(out())
-	defer w.Flush()
-	if err := w.Write([]string{"alias", "network", "when", "action", "wasm_hash", "deployer", "ledger", "tx_hash", "notes"}); err != nil {
+func printHistoryCSV(w io.Writer, alias, network string, deployments []store.Deployment) error {
+	cw := csv.NewWriter(w)
+	defer cw.Flush()
+	if err := cw.Write([]string{"alias", "network", "when", "action", "wasm_hash", "deployer", "ledger", "tx_hash", "notes"}); err != nil {
 		return err
 	}
 	for _, d := range deployments {
-		if err := w.Write([]string{alias, network, d.CreatedAt.UTC().Format(time.RFC3339), string(d.Action), d.WasmHash, d.DeployerPubkey, formatLedger(d.Ledger), d.TxHash, d.Notes}); err != nil {
+		if err := cw.Write([]string{alias, network, d.CreatedAt.UTC().Format(time.RFC3339), string(d.Action), d.WasmHash, d.DeployerPubkey, formatLedger(d.Ledger), d.TxHash, d.Notes}); err != nil {
 			return err
 		}
 	}
-	return w.Error()
+	return cw.Error()
 }
 
-func printFailuresCSV(alias, network string, attempts []store.Attempt) error {
-	w := csv.NewWriter(out())
-	defer w.Flush()
-	if err := w.Write([]string{"alias", "network", "when", "action", "stage", "tx_hash", "error"}); err != nil {
+func printFailuresCSV(w io.Writer, alias, network string, attempts []store.Attempt) error {
+	cw := csv.NewWriter(w)
+	defer cw.Flush()
+	if err := cw.Write([]string{"alias", "network", "when", "action", "stage", "tx_hash", "error"}); err != nil {
 		return err
 	}
 	for _, a := range attempts {
-		if err := w.Write([]string{alias, network, a.CreatedAt.UTC().Format(time.RFC3339), string(a.Action), string(a.Stage), a.TxHash, a.Error}); err != nil {
+		if err := cw.Write([]string{alias, network, a.CreatedAt.UTC().Format(time.RFC3339), string(a.Action), string(a.Stage), a.TxHash, a.Error}); err != nil {
 			return err
 		}
 	}
-	return w.Error()
+	return cw.Error()
 }
 
 // Output goes to stdout; logs go to stderr. That split is what lets
@@ -50,11 +50,9 @@ func printFailuresCSV(alias, network string, attempts []store.Attempt) error {
 // Nothing printed here includes key material. Results carry the deployer's
 // public address and never the seed that produced it.
 
-func out() io.Writer { return os.Stdout }
-
 // printJSON writes an indented JSON document.
-func printJSON(v any) error {
-	enc := json.NewEncoder(out())
+func printJSON(w io.Writer, v any) error {
+	enc := json.NewEncoder(w)
 	enc.SetIndent("", "  ")
 	return enc.Encode(v)
 }
@@ -72,12 +70,11 @@ func shortHash(hash string) string {
 	return hash[:shown] + "…"
 }
 
-func printDeployResult(r *deploy.DeployResult) error {
+func printDeployResult(w io.Writer, r *deploy.DeployResult) error {
 	if flags.jsonOutput {
-		return printJSON(r)
+		return printJSON(w, r)
 	}
 
-	w := out()
 	if r.DryRun {
 		fmt.Fprintf(w, "Dry run — nothing was submitted and nothing was recorded.\n\n")
 	} else {
@@ -142,12 +139,10 @@ func printDeployResult(r *deploy.DeployResult) error {
 	return nil
 }
 
-func printUpgradeResult(r *deploy.UpgradeResult) error {
+func printUpgradeResult(w io.Writer, r *deploy.UpgradeResult) error {
 	if flags.jsonOutput {
-		return printJSON(r)
+		return printJSON(w, r)
 	}
-
-	w := out()
 
 	if r.NoChange {
 		fmt.Fprintf(w, "%s on %s already runs this WASM hash — nothing to do.\n\n",
@@ -295,12 +290,10 @@ func progressLine(ev deploy.ProgressEvent) string {
 	}
 }
 
-func printUploadResult(r *deploy.UploadResult) error {
+func printUploadResult(w io.Writer, r *deploy.UploadResult) error {
 	if flags.jsonOutput {
-		return printJSON(r)
+		return printJSON(w, r)
 	}
-
-	w := out()
 
 	if r.UploadSkipped {
 		fmt.Fprintf(w, "%s's bytecode is already on-chain on %s — nothing to upload.\n\n",
@@ -340,12 +333,10 @@ func printUploadResult(r *deploy.UploadResult) error {
 	return nil
 }
 
-func printInvokeResult(r *deploy.InvokeResult) error {
+func printInvokeResult(w io.Writer, r *deploy.InvokeResult) error {
 	if flags.jsonOutput {
-		return printJSON(r)
+		return printJSON(w, r)
 	}
-
-	w := out()
 
 	if r.DryRun {
 		fmt.Fprintf(w, "Dry run — nothing was submitted and nothing was recorded.\n\n")
@@ -377,12 +368,11 @@ func printInvokeResult(r *deploy.InvokeResult) error {
 	return nil
 }
 
-func printExtendResult(r *deploy.ExtendResult) error {
+func printExtendResult(w io.Writer, r *deploy.ExtendResult) error {
 	if flags.jsonOutput {
-		return printJSON(r)
+		return printJSON(w, r)
 	}
 
-	w := out()
 	if r.DryRun {
 		fmt.Fprintf(w, "Dry run — nothing was submitted and nothing was recorded.\n\n")
 	} else {
@@ -416,12 +406,11 @@ func printExtendResult(r *deploy.ExtendResult) error {
 	return nil
 }
 
-func printRestoreResult(r *deploy.RestoreResult) error {
+func printRestoreResult(w io.Writer, r *deploy.RestoreResult) error {
 	if flags.jsonOutput {
-		return printJSON(r)
+		return printJSON(w, r)
 	}
 
-	w := out()
 	if r.NothingToRestore {
 		fmt.Fprintf(w, "Nothing to restore — %s's entries are already live on %s.\n\n", r.Alias, r.Network)
 		printRestoreFields(w, r)
@@ -462,12 +451,11 @@ func printRestoreFields(w io.Writer, r *deploy.RestoreResult) {
 	}
 }
 
-func printFundResult(r *deploy.FundResult) error {
+func printFundResult(w io.Writer, r *deploy.FundResult) error {
 	if flags.jsonOutput {
-		return printJSON(r)
+		return printJSON(w, r)
 	}
 
-	w := out()
 	if r.AlreadyFunded {
 		fmt.Fprintf(w, "%s already has its starting balance on %s; nothing to do.\n\n",
 			r.Address, r.Network)
@@ -484,12 +472,11 @@ func printFundResult(r *deploy.FundResult) error {
 	return nil
 }
 
-func printWhoAmIResult(r *deploy.WhoAmIResult) error {
+func printWhoAmIResult(w io.Writer, r *deploy.WhoAmIResult) error {
 	if flags.jsonOutput {
-		return printJSON(r)
+		return printJSON(w, r)
 	}
 
-	w := out()
 	fmt.Fprintf(w, "%s\n\n", r.Detail)
 
 	fmt.Fprintf(w, "  Address       %s\n", r.Address)
@@ -560,12 +547,11 @@ func printCatalog(w io.Writer, c *deploy.CatalogStatus) {
 // printDeployAll reports one batch deploy. It always prints every result —
 // including a failure — because the summary is how the caller learns what
 // succeeded before the run stopped.
-func printDeployAll(results []deploy.DeployAllResult) error {
+func printDeployAll(w io.Writer, results []deploy.DeployAllResult) error {
 	if flags.jsonOutput {
-		return printJSON(results)
+		return printJSON(w, results)
 	}
 
-	w := out()
 	if len(results) == 0 {
 		fmt.Fprintln(w, "No contracts were deployed.")
 		return nil
@@ -623,17 +609,17 @@ func printWebhooks(w io.Writer, webhooks []deploy.WebhookStatus) {
 	}
 }
 
-func printContracts(contracts []store.Contract) error {
+func printContracts(w io.Writer, contracts []store.Contract) error {
 	if flags.jsonOutput {
-		return printJSON(map[string]any{"contracts": contracts})
+		return printJSON(w, map[string]any{"contracts": contracts})
 	}
 
 	if len(contracts) == 0 {
-		fmt.Fprintln(out(), "No contracts tracked yet. Run `soroforge deploy <alias>` to add one.")
+		fmt.Fprintln(w, "No contracts tracked yet. Run `soroforge deploy <alias>` to add one.")
 		return nil
 	}
 
-	tw := tabwriter.NewWriter(out(), 0, 0, 2, ' ', 0)
+	tw := tabwriter.NewWriter(w, 0, 0, 2, ' ', 0)
 	fmt.Fprintln(tw, "NETWORK\tALIAS\tCONTRACT ID\tWASM HASH\tDEPLOYED")
 	for _, c := range contracts {
 		fmt.Fprintf(tw, "%s\t%s\t%s\t%s\t%s\n",
@@ -642,9 +628,9 @@ func printContracts(contracts []store.Contract) error {
 	return tw.Flush()
 }
 
-func printHistory(alias, network string, deployments []store.Deployment) error {
+func printHistory(w io.Writer, alias, network string, deployments []store.Deployment) error {
 	if flags.jsonOutput {
-		return printJSON(map[string]any{
+		return printJSON(w, map[string]any{
 			"alias":       alias,
 			"network":     network,
 			"deployments": deployments,
@@ -652,11 +638,11 @@ func printHistory(alias, network string, deployments []store.Deployment) error {
 	}
 
 	if len(deployments) == 0 {
-		fmt.Fprintf(out(), "No history for %s on %s.\n", alias, network)
+		fmt.Fprintf(w, "No history for %s on %s.\n", alias, network)
 		return nil
 	}
 
-	fmt.Fprintf(out(), "History for %s on %s (newest first):\n\n", alias, network)
+	fmt.Fprintf(w, "History for %s on %s (newest first):\n\n", alias, network)
 
 	hasExplorerLinks := false
 	for _, d := range deployments {
@@ -665,7 +651,7 @@ func printHistory(alias, network string, deployments []store.Deployment) error {
 			break
 		}
 	}
-	tw := tabwriter.NewWriter(out(), 0, 0, 2, ' ', 0)
+	tw := tabwriter.NewWriter(w, 0, 0, 2, ' ', 0)
 	header := "WHEN\tACTION\tACTOR\tWASM HASH\tDEPLOYER\tLEDGER\tFEE (STROOPS)\tFEE (XLM)\tCOMMIT\tTX\tCI RUN"
 	if hasExplorerLinks {
 		header += "\tCONTRACT URL\tTX URL"
@@ -732,9 +718,9 @@ func printHistory(alias, network string, deployments []store.Deployment) error {
 // the rows behind `soroforge history --failures`. Error text arrives already
 // redacted of key material by the store (see store.SanitizeKeyMaterial), so
 // printing it is safe.
-func printFailures(alias, network string, attempts []store.Attempt) error {
+func printFailures(w io.Writer, alias, network string, attempts []store.Attempt) error {
 	if flags.jsonOutput {
-		return printJSON(map[string]any{
+		return printJSON(w, map[string]any{
 			"alias":    alias,
 			"network":  network,
 			"failures": attempts,
@@ -742,12 +728,12 @@ func printFailures(alias, network string, attempts []store.Attempt) error {
 	}
 
 	if len(attempts) == 0 {
-		fmt.Fprintf(out(), "No failed attempts for %s on %s.\n", alias, network)
+		fmt.Fprintf(w, "No failed attempts for %s on %s.\n", alias, network)
 		return nil
 	}
 
-	fmt.Fprintf(out(), "Failed attempts for %s on %s (newest first):\n\n", alias, network)
-	tw := tabwriter.NewWriter(out(), 0, 0, 2, ' ', 0)
+	fmt.Fprintf(w, "Failed attempts for %s on %s (newest first):\n\n", alias, network)
+	tw := tabwriter.NewWriter(w, 0, 0, 2, ' ', 0)
 	fmt.Fprintln(tw, "WHEN\tACTION\tSTAGE\tTX\tERROR")
 	for _, a := range attempts {
 		tx := "-"
@@ -760,12 +746,11 @@ func printFailures(alias, network string, attempts []store.Attempt) error {
 	return tw.Flush()
 }
 
-func printStatus(r *deploy.StatusResult) error {
+func printStatus(w io.Writer, r *deploy.StatusResult) error {
 	if flags.jsonOutput {
-		return printJSON(r)
+		return printJSON(w, r)
 	}
 
-	w := out()
 	fmt.Fprintf(w, "%s\n\n", r.Detail)
 
 	fmt.Fprintf(w, "  Alias         %s\n", r.Alias)
@@ -791,12 +776,11 @@ var diffMarks = map[catalog.ChangeKind]string{
 	catalog.Changed: "~",
 }
 
-func printDiff(r *deploy.DiffResult) error {
+func printDiff(w io.Writer, r *deploy.DiffResult) error {
 	if flags.jsonOutput {
-		return printJSON(r)
+		return printJSON(w, r)
 	}
 
-	w := out()
 	fmt.Fprintf(w, "%s on %s: %s  →  %s\n\n", r.Alias, r.Network, shortHash(r.From), shortHash(r.To))
 	if len(r.Changes) == 0 {
 		fmt.Fprintln(w, "No interface changes.")
@@ -827,12 +811,11 @@ func printDiff(r *deploy.DiffResult) error {
 	return nil
 }
 
-func printNetworkStatus(r *deploy.NetworkStatus) error {
+func printNetworkStatus(w io.Writer, r *deploy.NetworkStatus) error {
 	if flags.jsonOutput {
-		return printJSON(r)
+		return printJSON(w, r)
 	}
 
-	w := out()
 	if len(r.Contracts) == 0 {
 		fmt.Fprintf(w, "No contracts tracked on %s.\n", r.Network)
 		return nil
@@ -862,15 +845,14 @@ func printNetworkStatus(r *deploy.NetworkStatus) error {
 // always the redacted one from the probe result — the raw URL can carry
 // provider credentials in userinfo or the query string, and nothing here may
 // leak them, including in the --json payload a user is encouraged to paste.
-func printNetworkResults(results []netcheck.Result) error {
+func printNetworkResults(w io.Writer, results []netcheck.Result) error {
 	if flags.jsonOutput {
-		return printJSON(map[string]any{
+		return printJSON(w, map[string]any{
 			"networks": results,
 			"all_ok":   !netcheck.AnyFailure(results),
 		})
 	}
 
-	w := out()
 	if len(results) == 0 {
 		fmt.Fprintln(w, "No networks are configured.")
 		return nil

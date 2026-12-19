@@ -54,7 +54,7 @@ Use --dry-run to simulate without submitting or recording anything.`,
 			if err != nil {
 				return err
 			}
-			return printInvokeResult(result)
+			return printInvokeResult(cmd.OutOrStdout(), result)
 		},
 	}
 

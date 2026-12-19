@@ -14,7 +14,7 @@ func newVersionCmd() *cobra.Command {
 		Short: "Print the SoroForge version",
 		Args:  cobra.NoArgs,
 		Run: func(cmd *cobra.Command, _ []string) {
-			fmt.Fprintf(out(), "soroforge %s\n", version)
+			fmt.Fprintf(cmd.OutOrStdout(), "soroforge %s\n", version)
 		},
 	}
 }

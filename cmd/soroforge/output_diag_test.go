@@ -90,9 +90,9 @@ func TestPrintFailuresText(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			setDiagOutputFlags(t, false)
 
-			got := captureStdout(t, func() error {
-				return printFailures("counter", "testnet", tt.attempts)
-			})
+			var buf bytes.Buffer
+			require.NoError(t, printFailures(&buf, "counter", "testnet", tt.attempts))
+			got := buf.String()
 
 			for _, want := range tt.want {
 				assert.Contains(t, got, want)
@@ -120,9 +120,9 @@ func TestPrintFailuresJSON(t *testing.T) {
 		CreatedAt: time.Date(2026, 9, 1, 12, 0, 0, 0, time.UTC),
 	}}
 
-	got := captureStdout(t, func() error {
-		return printFailures("counter", "testnet", attempts)
-	})
+	var buf bytes.Buffer
+	require.NoError(t, printFailures(&buf, "counter", "testnet", attempts))
+	got := buf.String()
 	require.True(t, json.Valid([]byte(got)))
 
 	var decoded struct {
@@ -269,7 +269,9 @@ func TestPrintNetworkResultsText(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			setDiagOutputFlags(t, false)
 
-			got := captureStdout(t, func() error { return printNetworkResults(tt.results) })
+			var buf bytes.Buffer
+			require.NoError(t, printNetworkResults(&buf, tt.results))
+			got := buf.String()
 			tt.check(t, got)
 		})
 	}
@@ -298,7 +300,9 @@ func TestPrintNetworkResultsJSON(t *testing.T) {
 		},
 	}
 
-	got := captureStdout(t, func() error { return printNetworkResults(results) })
+	var buf bytes.Buffer
+	require.NoError(t, printNetworkResults(&buf, results))
+	got := buf.String()
 	require.True(t, json.Valid([]byte(got)))
 
 	var decoded struct {

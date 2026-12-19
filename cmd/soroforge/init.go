@@ -36,7 +36,7 @@ existing file is never replaced without --force.`,
 				return err
 			}
 
-			w := out()
+			w := cmd.OutOrStdout()
 			fmt.Fprintf(w, "Wrote %s.\n\n", path)
 			if len(found) == 0 {
 				fmt.Fprintln(w, "No built contracts found under target/; edit the placeholder after `stellar contract build`.")

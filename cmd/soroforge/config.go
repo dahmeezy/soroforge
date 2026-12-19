@@ -75,7 +75,7 @@ Unlike most commands, this needs neither Postgres nor a signing key.`,
 			if err != nil {
 				return err
 			}
-			return printResolvedConfig(cfg)
+			return printResolvedConfig(cmd.OutOrStdout(), cfg)
 		},
 	}
 }
@@ -109,13 +109,13 @@ func buildResolvedConfig(cfg *config.Config) resolvedConfig {
 	return view
 }
 
-func printResolvedConfig(cfg *config.Config) error {
+func printResolvedConfig(w io.Writer, cfg *config.Config) error {
 	view := buildResolvedConfig(cfg)
 
 	if flags.jsonOutput {
-		return printJSON(view)
+		return printJSON(w, view)
 	}
-	return printResolvedConfigText(out(), view)
+	return printResolvedConfigText(w, view)
 }
 
 func printResolvedConfigText(w io.Writer, view resolvedConfig) error {

@@ -46,7 +46,7 @@ The non-zero exit on drift makes this usable as a CI gate.`,
 				if err != nil {
 					return err
 				}
-				if err := printNetworkStatus(result); err != nil {
+				if err := printNetworkStatus(cmd.OutOrStdout(), result); err != nil {
 					return err
 				}
 				if !result.InSync {
@@ -63,7 +63,7 @@ The non-zero exit on drift makes this usable as a CI gate.`,
 			if err != nil {
 				return err
 			}
-			if err := printStatus(result); err != nil {
+			if err := printStatus(cmd.OutOrStdout(), result); err != nil {
 				return err
 			}
 

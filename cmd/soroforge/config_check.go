@@ -36,9 +36,9 @@ the network checks.`,
 				return err
 			}
 			if offline {
-				fmt.Fprintln(out(), "Configuration and WASM artifacts are valid (offline; RPC checks skipped).")
+				fmt.Fprintln(cmd.OutOrStdout(), "Configuration and WASM artifacts are valid (offline; RPC checks skipped).")
 			} else {
-				fmt.Fprintln(out(), "Configuration, WASM artifacts, and RPC networks are valid.")
+				fmt.Fprintln(cmd.OutOrStdout(), "Configuration, WASM artifacts, and RPC networks are valid.")
 			}
 			return nil
 		},

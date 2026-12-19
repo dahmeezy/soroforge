@@ -43,7 +43,7 @@ Exit codes:
 			results := netcheck.Check(cmd.Context(), cfg.Networks,
 				netcheck.ClientFactory(deploy.DefaultClientFactory), timeout)
 
-			if err := printNetworkResults(results); err != nil {
+			if err := printNetworkResults(cmd.OutOrStdout(), results); err != nil {
 				return err
 			}
 			if netcheck.AnyFailure(results) {

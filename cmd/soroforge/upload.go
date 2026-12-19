@@ -50,7 +50,7 @@ anything.`,
 			if err != nil {
 				return err
 			}
-			return printUploadResult(result)
+			return printUploadResult(cmd.OutOrStdout(), result)
 		},
 	}
 

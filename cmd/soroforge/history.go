@@ -115,9 +115,9 @@ The subcommands move the whole history between databases:
 					attempts = attempts[:limit]
 				}
 				if format == "csv" {
-					return printFailuresCSV(alias, network, attempts)
+					return printFailuresCSV(cmd.OutOrStdout(), alias, network, attempts)
 				}
-				return printFailures(alias, network, attempts)
+				return printFailures(cmd.OutOrStdout(), alias, network, attempts)
 			}
 
 			var deployments []store.Deployment
@@ -144,9 +144,9 @@ The subcommands move the whole history between databases:
 			}
 
 			if format == "csv" {
-				return printHistoryCSV(alias, network, deployments)
+				return printHistoryCSV(cmd.OutOrStdout(), alias, network, deployments)
 			}
-			return printHistory(alias, network, deployments)
+			return printHistory(cmd.OutOrStdout(), alias, network, deployments)
 		},
 	}
 
@@ -243,7 +243,7 @@ where ` + "`soroforge history export > history.json`" + ` does the rest.`,
 			}
 
 			if outPath == "" {
-				if _, err := out().Write(data); err != nil {
+				if _, err := cmd.OutOrStdout().Write(data); err != nil {
 					return err
 				}
 				return nil
@@ -253,7 +253,7 @@ where ` + "`soroforge history export > history.json`" + ` does the rest.`,
 			if err := os.WriteFile(outPath, data, 0o644); err != nil { //nolint:gosec // G306: exported history holds only public data, see comment above
 				return fmt.Errorf("write history file: %w", err)
 			}
-			fmt.Fprintf(out(), "Exported %d contract(s) and %d deployment(s) to %s.\n",
+			fmt.Fprintf(cmd.OutOrStdout(), "Exported %d contract(s) and %d deployment(s) to %s.\n",
 				len(snap.Contracts), len(snap.Deployments), outPath)
 			return nil
 		},
@@ -297,7 +297,7 @@ the database disagree about an identity, guessing would corrupt one of them.`,
 			if err != nil {
 				return err
 			}
-			fmt.Fprintf(out(),
+			fmt.Fprintf(cmd.OutOrStdout(),
 				"Imported %d contract(s) and %d deployment(s) from %s (%d contract(s), %d deployment(s) already present, skipped).\n",
 				report.ContractsImported, report.DeploymentsImported, args[0],
 				report.ContractsSkipped, report.DeploymentsSkipped)

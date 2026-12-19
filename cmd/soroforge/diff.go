@@ -49,7 +49,7 @@ Exit codes:
 			if err != nil {
 				return err
 			}
-			if err := printDiff(result); err != nil {
+			if err := printDiff(cmd.OutOrStdout(), result); err != nil {
 				return err
 			}
 

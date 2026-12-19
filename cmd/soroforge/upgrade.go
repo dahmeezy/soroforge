@@ -86,7 +86,7 @@ refuses rather than hanging. --dry-run never prompts.`,
 			if err != nil {
 				return err
 			}
-			return printUpgradeResult(result)
+			return printUpgradeResult(cmd.OutOrStdout(), result)
 		},
 	}
 
