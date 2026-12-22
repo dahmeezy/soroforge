@@ -23,7 +23,7 @@ func withClosedStdout(t *testing.T) {
 
 func TestPrintHistoryCSVReturnsFlushError(t *testing.T) {
 	withClosedStdout(t)
-	err := printHistoryCSV("counter", "testnet", []store.Deployment{
+	err := printHistoryCSV(os.Stdout, "counter", "testnet", []store.Deployment{
 		{
 			CreatedAt:      time.Date(2026, 12, 21, 0, 0, 0, 0, time.UTC),
 			Action:         store.ActionDeploy,
@@ -39,7 +39,7 @@ func TestPrintHistoryCSVReturnsFlushError(t *testing.T) {
 
 func TestPrintFailuresCSVReturnsFlushError(t *testing.T) {
 	withClosedStdout(t)
-	err := printFailuresCSV("counter", "testnet", []store.Attempt{
+	err := printFailuresCSV(os.Stdout, "counter", "testnet", []store.Attempt{
 		{
 			CreatedAt: time.Date(2026, 12, 21, 0, 0, 0, 0, time.UTC),
 			Action:    store.ActionDeploy,

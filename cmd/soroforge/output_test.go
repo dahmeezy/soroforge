@@ -464,7 +464,7 @@ func TestFormatInvocationArgs(t *testing.T) {
 func TestPrintHistoryShowsInvocationArguments(t *testing.T) {
 	resetOutputFlags(t)
 	got := captureStdout(t, func() error {
-		return printHistory("counter", "testnet", []store.Deployment{{
+		return printHistory(os.Stdout, "counter", "testnet", []store.Deployment{{
 			Action: store.ActionInvoke,
 			FnName: "greet",
 			FnArgs: `["string:hello world","u32:10"]`,
