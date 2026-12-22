@@ -19,7 +19,6 @@ import (
 
 func printHistoryCSV(w io.Writer, alias, network string, deployments []store.Deployment) error {
 	cw := csv.NewWriter(w)
-	defer cw.Flush()
 	if err := cw.Write([]string{"alias", "network", "when", "action", "wasm_hash", "deployer", "ledger", "tx_hash", "notes"}); err != nil {
 		return err
 	}
@@ -28,12 +27,12 @@ func printHistoryCSV(w io.Writer, alias, network string, deployments []store.Dep
 			return err
 		}
 	}
+	cw.Flush()
 	return cw.Error()
 }
 
 func printFailuresCSV(w io.Writer, alias, network string, attempts []store.Attempt) error {
 	cw := csv.NewWriter(w)
-	defer cw.Flush()
 	if err := cw.Write([]string{"alias", "network", "when", "action", "stage", "tx_hash", "error"}); err != nil {
 		return err
 	}
@@ -42,6 +41,7 @@ func printFailuresCSV(w io.Writer, alias, network string, attempts []store.Attem
 			return err
 		}
 	}
+	cw.Flush()
 	return cw.Error()
 }
 
