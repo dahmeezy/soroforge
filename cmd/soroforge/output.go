@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"io"
 	"os"
+	"strconv"
 	"strings"
 	"text/tabwriter"
 	"time"
@@ -682,7 +683,7 @@ func printHistory(w io.Writer, alias, network string, deployments []store.Deploy
 		if d.Action == store.ActionInvoke && d.FnName != "" {
 			inv := d.FnName
 			if d.FnArgs != "" {
-				inv += "(" + d.FnArgs + ")"
+				inv += "(" + formatInvocationArgs(d.FnArgs) + ")"
 			} else {
 				inv += "()"
 			}
@@ -941,4 +942,25 @@ func truncate(s string, max int) string {
 		return s
 	}
 	return s[:max-1] + "…"
+}
+
+// formatInvocationArgs renders a recorded FnArgs for a history table. Current
+// records hold a JSON array of strings: each argument is shown as is, or
+// quoted when it contains a separator or a space, so boundaries stay visible.
+// Older records hold the arguments already joined by spaces and are shown
+// unchanged.
+func formatInvocationArgs(raw string) string {
+	var args []string
+	if !strings.HasPrefix(raw, "[") || json.Unmarshal([]byte(raw), &args) != nil {
+		return raw
+	}
+	parts := make([]string, len(args))
+	for i, a := range args {
+		if a == "" || strings.ContainsAny(a, " \t\n\",()\\") {
+			parts[i] = strconv.Quote(a)
+		} else {
+			parts[i] = a
+		}
+	}
+	return strings.Join(parts, ", ")
 }
